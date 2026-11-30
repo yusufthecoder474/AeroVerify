@@ -55,6 +55,9 @@ jobs:
             --min-branch 80 \
             --min-mcdc 80
 
+      - name: Python-to-C back-to-back verification
+        run: python3 tools/backtoback.py
+
       - name: Mutation testing
         run: |
           python3 tools/mutants.py
