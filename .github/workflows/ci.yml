@@ -25,7 +25,7 @@ jobs:
       - name: Install tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-14 cmake
+          sudo apt-get install -y gcc-14 cmake cppcheck
 
       - name: Check toolchain
         run: |
@@ -33,6 +33,18 @@ jobs:
           gcov-14 --version
           cmake --version
           python3 --version
+          cppcheck --version
+
+      - name: Cppcheck static analysis
+        run: |
+          cppcheck \
+            --enable=warning,style,performance,portability \
+            --error-exitcode=1 \
+            --std=c99 \
+            --language=c \
+            -I firmware-c \
+            firmware-c/altitude_hold.c \
+            firmware-c/protocol.c
 
       - name: Configure and build
         run: |

@@ -65,7 +65,7 @@ static ProtocolResult DeliverFrame(ProtocolParser *parser,
                                    ProtocolFrame *frame_out)
 {
     ProtocolResult result = PROTOCOL_FRAME_OK;
-    uint8_t i;
+
 
     if (!parser->has_expected_seq) {
         parser->has_expected_seq = true;
@@ -78,7 +78,7 @@ static ProtocolResult DeliverFrame(ProtocolParser *parser,
         frame_out->seq = parser->seq;
         frame_out->type = parser->type;
         frame_out->payload_len = parser->payload_len;
-        for (i = 0U; i < parser->payload_len; i++) {
+        for (uint8_t i = 0U; i < parser->payload_len; i++) {
             frame_out->payload[i] = parser->payload[i];
         }
     }
