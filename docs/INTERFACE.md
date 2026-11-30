@@ -631,11 +631,11 @@ uint16_t Protocol_Crc16(const uint8_t *data, uint16_t len);
 | 10 (parser, timeout, sequence, zero-length payload) | HLR-012, LLR-019, LLR-020, LLR-024 |
 | 4.5, 9.4, 10.3, 10.4 (invalid pointer / buffer arguments) | HLR-013, LLR-021, LLR-022, LLR-023 |
 
-Verification methods in `requirements.csv`: LLR-001–004 are
-Inspection, HLR-003–013 are Analysis, and LLR-005–024 are
-Test (71 Unity tests). Full traceability, including which
-test covers each Test-method LLR, is produced by
-`tools/trace.py`.
+Verification methods in `requirements.csv`: HLR-001–002 and
+LLR-001–004 are Inspection; HLR-003–013 are Analysis; and
+LLR-005–024 are Test (71 Unity tests). Full traceability,
+including which test covers each Test-method LLR, is produced
+by `tools/trace.py`.
 
 ## 12. Out of scope for this interface
 
