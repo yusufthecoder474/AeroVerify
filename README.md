@@ -33,7 +33,7 @@ The project focuses on a practical verification problem: **a passing unit-test r
 AeroVerify brings those activities into one repeatable local workflow:
 
 ```text
-Requirements → Unity tests → Traceability → GCC coverage → Mutation testing
+Requirements → Unity tests → Traceability → GCC coverage → Python-to-C back-to-back → Mutation testing
 ```
 
 > **Scope:** AeroVerify is DO-178C-inspired and is **not certification evidence**. It is an educational engineering project, not a certified process, tool, aircraft controller, or substitute for a qualified verification environment.
@@ -143,6 +143,7 @@ The parser distinguishes incomplete frames, valid frames, sequence gaps, bad CRC
 | Unit tests | Does the implementation satisfy selected requirement cases? | Unity + CTest |
 | Traceability | Does each Test-method LLR have a tagged test, and can tests trace back to an HLR? | `tools/trace.py` |
 | Structural coverage | Which firmware executable lines, branches, and conditions ran? | GCC 14 + gcov + `tools/coverage.py` |
+| Python-to-C back-to-back | Does an independent Python reference model match the C controller across deterministic stimuli? | `tools/backtoback.py` (ctypes) |
 | Mutation testing | Do tests detect selected, deliberate defects? | `tools/mutants.py` |
 
 The project follows a requirements-first rule: write or review the requirement, derive a test from it, then measure coverage. **Tests are not added just to raise a percentage.** Uncovered code is investigated as a possible missing requirement, defensive path, or dead code.
@@ -157,6 +158,7 @@ The project follows a requirements-first rule: write or review the requirement, 
 - 🧾 **Requirements traceability:** 13 high-level requirements and 24 low-level requirements, with bidirectional trace reporting.
 - 🧪 **Automated tests:** 71 Unity test functions, each tagged to a Test-method LLR.
 - 📊 **Structural coverage:** firmware-only GCC 14 measurement; test and Unity source files are excluded from coverage totals.
+- 🔁 **Python-to-C back-to-back verification:** compares a float32-aware Python reference model against the compiled C controller over step, ramp, and late-sensor-delivery scenarios.
 - 🧬 **Mutation testing:** five hand-written mutants applied to isolated temporary project copies.
 - 🧰 **Small toolchain:** CMake, CTest, GCC, gcov, and Python standard library; no third-party Python packages for the project tools.
 
@@ -176,6 +178,19 @@ These are the results reported by the WSL runs for this project. They are measur
 | Tests carrying a `REQ:` tag | 71 / 71 |
 | Traceability gaps | **0** |
 
+### Python-to-C back-to-back verification
+
+The independent Python reference model was compared against the compiled C altitude-hold controller in WSL using GCC 14.2.0. The tool checks the returned status, controller mode, output, and controller state after every sample. Float values use an absolute tolerance of `1e-3`; integer, enum, and boolean fields must match exactly.
+
+| Scenario | Samples | Maximum output error | Maximum integrator error | Status / mode / state mismatches | Result |
+|---|---:|---:|---:|---:|---|
+| Step | 40 | 0.0 | 0.0 | 0 | **PASS** |
+| Ramp | 40 | 0.0 | 0.0 | 0 | **PASS** |
+| Simulated late sensor delivery | 9 | 0.0 | 0.0 | 0 | **PASS** |
+| **Total** | **89** | **0.0** | **0.0** | **0** | **PASS** |
+
+The late-delivery scenario uses timestamp gaps to exercise stale-sample handling and the controller's degraded/failsafe transitions. It is not physical sensor-disconnection testing. The comparison is Python-to-C; the project does not contain a Simulink model or claim Simulink back-to-back verification.
+
 ### Structural coverage — GCC 14.2.0 / gcov 14.2.0
 
 | Firmware file | Statement coverage* | Branch coverage | GCC masking MC/DC as reported by gcov |
@@ -187,7 +202,7 @@ These are the results reported by the WSL runs for this project. They are measur
 
 The MC/DC label is deliberately precise: **GCC masking MC/DC as reported by gcov**. It is not a claim of DO-178C certification evidence.
 
-No coverage thresholds were supplied in the recorded run. The report therefore records measurements and a successful collection run; it does not claim that a project-specific coverage gate was met.
+The local coverage report records measured coverage. The GitHub Actions workflow also enforces project-defined minimums of 90% statement coverage, 80% branch coverage, and 80% GCC masking MC/DC as reported by gcov.
 
 ### Mutation testing
 
@@ -206,6 +221,7 @@ The five mutations changed the altitude upper-bound comparison, stale threshold 
 Machine-readable reports are written to:
 
 - `build-coverage/coverage-summary.json`
+- `build/backtoback-summary.json`
 - `build-mutants/mutation-summary.json`
 
 These generated directories are local outputs and are excluded from Git.
@@ -222,7 +238,7 @@ These generated directories are local outputs and are excluded from Git.
 | Build system | CMake |
 | Test runner | CTest |
 | Structural coverage | gcov 14.2.0, `--branch-probabilities`, `--conditions` |
-| Verification scripts | Python 3 standard library |
+| Verification scripts | Python 3 standard library, `ctypes` for back-to-back comparison |
 | Tested development environment | Ubuntu 24.04 under WSL |
 
 Compiler rules used for the C project:
@@ -294,7 +310,15 @@ python3 tools/coverage.py \
 
 The script uses a separate `build-coverage/` directory and instruments only `firmware-c/altitude_hold.c` and `firmware-c/protocol.c`.
 
-### 5. Run mutation testing
+### 5. Run Python-to-C back-to-back verification
+
+```bash
+python3 tools/backtoback.py
+```
+
+The tool compiles only `firmware-c/altitude_hold.c` as a temporary shared library, runs the Step, Ramp, and simulated late-sensor-delivery scenarios, compares the C controller with an independent float32-aware Python reference model, and writes `build/backtoback-summary.json`. It uses the Python standard library and `ctypes`; no CMake configuration or firmware source is modified.
+
+### 6. Run mutation testing
 
 ```bash
 python3 tools/mutants.py
@@ -337,6 +361,7 @@ AeroVerify/
 ├── tools/
 │   ├── trace.py
 │   ├── coverage.py
+│   ├── backtoback.py
 │   └── mutants.py
 └── docs/
     ├── INTERFACE.md
@@ -358,7 +383,7 @@ These papers provide context for requirements-based avionics testing and MC/DC m
 - **Not certification evidence:** AeroVerify is DO-178C-inspired. It does not establish compliance with DO-178C and is not a substitute for certification planning, independence, reviews, audits, or qualified verification processes.
 - **No real hardware:** no physical sensor, actuator, flight controller, wiring, electrical interface, hardware-in-the-loop test, or flight test is included.
 - **No transport driver:** the protocol handles byte buffers. It does not implement UART, SPI, radio, MAVLink, or ROS integration.
-- **No Simulink model:** the project does not contain a Simulink model or claim Simulink back-to-back verification.
+- **No Simulink model:** the Python-to-C comparison is not Simulink back-to-back verification. The project does not contain a Simulink model.
 - **Limited mutation set:** the reported mutation score covers five hand-written mutants, not all possible faults or mutation operators.
 - **Coverage interpretation:** statement coverage is a gcov executable-line measure; MC/DC is reported as GCC masking MC/DC as reported by gcov. No certification credit is claimed.
 - **Platform evidence:** the recorded build and verification runs were performed in Ubuntu 24.04 under WSL. A native Windows build has not been claimed here.
