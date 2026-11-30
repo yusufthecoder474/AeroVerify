@@ -149,6 +149,11 @@ def f32(value: float) -> float:
     return ctypes.c_float(value).value
 
 
+def u32(value: int) -> int:
+    """Apply uint32_t wraparound, matching C unsigned arithmetic."""
+    return value & 0xFFFFFFFF
+
+
 def clamp_float(value: float, low: float, high: float) -> float:
     """Python copy of the C ClampFloat() helper."""
     result = value
@@ -370,7 +375,7 @@ class PythonReference:
             self.stuck_count = 1
             return
         if measured_m == self.last_sensor_m:
-            self.stuck_count += 1
+            self.stuck_count = u32(self.stuck_count + 1)
             return
         self.stuck_count = 1
 
@@ -396,11 +401,11 @@ class PythonReference:
         self.last_sensor_m = measured_m
         self.last_sensor_ms = timestamp_ms
         self.has_prev_sensor = True
-        self.valid_count += 1
+        self.valid_count = u32(self.valid_count + 1)
         self.invalid_count = 0
 
     def _on_invalid_sample(self) -> None:
-        self.invalid_count += 1
+        self.invalid_count = u32(self.invalid_count + 1)
         if self.mode == AltHoldMode.ALT_MODE_ACTIVE:
             self.mode = AltHoldMode.ALT_MODE_DEGRADED
         elif self.mode == AltHoldMode.ALT_MODE_DEGRADED:
