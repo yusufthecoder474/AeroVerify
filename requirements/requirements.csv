@@ -1,0 +1,33 @@
+ID,text,parent,verification_method
+HLR-001,"The controller shall keep all runtime controller state in a caller-owned structure and shall avoid global state, dynamic allocation and recursion.",,Inspection
+HLR-002,The controller shall use a fixed 0.02-second sample time and float32 arithmetic for controller calculations.,,Inspection
+HLR-003,The controller shall reject altitude measurements outside the inclusive range of 0 to 1000 metres.,,Analysis
+HLR-004,The controller shall detect stale sensor samples using the timestamp of the last received sample.,,Analysis
+HLR-005,The controller shall detect a sensor stuck at an exactly repeated altitude reading.,,Analysis
+HLR-006,"The controller shall implement the specified INIT, ACTIVE and DEGRADED mode transitions in response to sensor validity.",,Analysis
+HLR-007,The controller shall enter and remain in FAILSAFE when consecutive invalid sensor updates reach the specified limit.,,Analysis
+HLR-008,"The controller shall calculate altitude-control output using proportional, integral and derivative terms.",,Analysis
+HLR-009,The controller shall prevent excessive integral accumulation using integrator clamping and conditional integration.,,Analysis
+HLR-010,The controller shall constrain the control output to the configured minimum and maximum normalized output limits.,,Analysis
+HLR-011,The communication protocol shall construct and validate serial frames using the specified frame format and CRC16-CCITT.,,Analysis
+HLR-012,"The communication protocol parser shall process incoming frames byte by byte and report framing, integrity, timeout and sequence conditions.",,Analysis
+LLR-001,All altitude-controller runtime state shall be contained in AltHoldState and supplied through the function API.,HLR-001,Inspection
+LLR-002,"The firmware implementation shall use fixed-size storage and shall not use malloc, recursion or global mutable state.",HLR-001,Inspection
+LLR-003,The PID controller shall use ALT_HOLD_DT_S = 0.02 seconds for integration and derivative calculations.,HLR-002,Inspection
+LLR-004,Controller numeric calculations and controller state variables shall use the C float type rather than double.,HLR-002,Inspection
+LLR-005,A measurement below 0 m or above 1000 m shall return SENSOR_OUT_OF_RANGE. Measurements exactly at 0 m and 1000 m shall pass range validation.,HLR-003,Test
+LLR-006,A sample shall return SENSOR_STALE when its unsigned 32-bit timestamp difference from the previous received sample is greater than 100 ms. A difference of exactly 100 ms shall not be classified as stale. Timestamp subtraction shall use unsigned 32-bit arithmetic and correctly handle timestamp counter wraparound.,HLR-004,Test
+LLR-007,"The timestamp of every received sample shall be recorded after validation, regardless of its sensor status. A timely sample following a stale or out-of-range sample shall be able to recover from that fault.",HLR-004,Test
+LLR-008,"The stuck-run counter shall start at 1 for the first in-range, timely sample of a run. Every subsequent in-range, timely sample with exactly equal measured_m shall increment the count. A different in-range, timely measurement shall reset the count to 1. Out-of-range and stale samples shall neither increment nor reset the count.",HLR-005,Test
+LLR-009,"The controller shall return SENSOR_STUCK on the 10th qualifying exactly equal sample in a run, and not before, where a qualifying sample is an in-range, timely sample with exactly equal measured_m. Out-of-range and stale samples shall not advance or reset the stuck-run counter.",HLR-005,Test
+LLR-010,The controller shall transition from INIT to ACTIVE on the first valid sensor sample. An invalid first sample shall leave the controller in INIT with zero output.,HLR-006,Test
+LLR-011,The controller shall transition from ACTIVE to DEGRADED on an invalid sample and from DEGRADED to ACTIVE when a valid sample is received.,HLR-006,Test
+LLR-012,"Starting in ACTIVE, the first consecutive invalid update shall transition the controller to DEGRADED and count as invalid update number 1. After four additional consecutive invalid updates, the fifth total invalid update shall transition the controller to FAILSAFE. A valid update before the fifth invalid update shall reset the invalid counter and return the controller to ACTIVE.",HLR-007,Test
+LLR-013,"FAILSAFE shall remain latched, produce zero output and be exited only through AltHold_Init().",HLR-007,Test
+LLR-014,"The PID calculation shall calculate error as setpoint minus measured altitude and calculate proportional, integral and derivative terms using the configured gains and fixed sample time.",HLR-008,Test
+LLR-015,The integrator state shall remain within the configured positive and negative integrator limits.,HLR-009,Test
+LLR-016,"When the raw PID output exceeds an output limit and the error pushes further into that same saturation, the current integration step shall be undone.",HLR-009,Test
+LLR-017,The final normalized controller output shall never exceed the configured output_min_norm and output_max_norm limits.,HLR-010,Test
+LLR-018,"Protocol_Build shall construct frames in the order SOF, LEN, SEQ, TYPE, PAYLOAD, CRC_HI, CRC_LO. SOF shall be 0xA5. LEN shall represent payload bytes only and shall not exceed 64. CRC16-CCITT shall use polynomial 0x1021, initial value 0xFFFF, no reflection, no final XOR, and cover LEN|SEQ|TYPE|PAYLOAD. The transmitted CRC shall be sent high byte first, followed by low byte.",HLR-011,Test
+LLR-019,"The parser shall report distinct results for bad CRC, bad length and timeout. A length greater than 64 shall be rejected, and a partial frame shall time out when the inter-byte gap is strictly greater than 50 ms. A gap of exactly 50 ms shall not cause timeout. Timeout shall be detectable through both Protocol_CheckTimeout() and Protocol_Feed(). The partial frame shall be discarded after timeout.",HLR-012,Test
+LLR-020,The parser shall detect a sequence gap when a valid frame does not contain the expected sequence number. It shall still deliver that valid frame with PROTOCOL_SEQ_GAP. The first valid frame after Protocol_Init() shall not report a sequence gap.,HLR-012,Test
