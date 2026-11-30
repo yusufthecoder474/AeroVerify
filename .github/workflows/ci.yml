@@ -1,0 +1,82 @@
+
+name: AeroVerify CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: GCC 14 Verification
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-14 cmake
+
+      - name: Check toolchain
+        run: |
+          gcc-14 --version
+          gcov-14 --version
+          cmake --version
+          python3 --version
+
+      - name: Configure and build
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_C_COMPILER=gcc-14
+          cmake --build build --parallel 2
+
+      - name: Run Unity tests
+        run: |
+          ctest --test-dir build --output-on-failure
+
+      - name: Requirements traceability
+        run: |
+          python3 tools/trace.py
+
+      - name: GCC 14 coverage gates
+        run: |
+          python3 tools/coverage.py \
+            --min-statement 90 \
+            --min-branch 80 \
+            --min-mcdc 80
+
+      - name: Mutation testing
+        run: |
+          python3 tools/mutants.py
+
+          python3 - <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          data = json.loads(
+              Path("build-mutants/mutation-summary.json")
+              .read_text()
+          )
+          result = data["summary"]
+
+          print("Mutation gate:")
+          print(result)
+
+          if result["invalid"] > 0:
+              sys.exit("CI failed: invalid mutants found")
+
+          if result["survived"] > 0:
+              sys.exit("CI failed: surviving mutants found")
+
+          PY
