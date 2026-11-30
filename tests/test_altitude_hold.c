@@ -882,6 +882,151 @@ void test_output_stays_within_configured_bounds(void)
     TEST_ASSERT_TRUE(out >= -1.0f);
 }
 
+/* ---- LLR-021: AltHold_Update NULL arguments ---- */
+
+/* REQ: LLR-021 */
+void test_alt_hold_update_null_state_returns_out_of_range(void)
+{
+    AltHoldConfig config = MakeConfig(0.5f, 0.0f, 0.0f, 1.0f,
+                                      -1.0f, 1.0f);
+    float out = 7.5f;
+    SensorStatus status;
+
+    /* A NULL state must not be dereferenced. The sentinel
+     * output value must survive the call untouched. */
+    status = AltHold_Update(NULL, &config, 100.0f, 90.0f, 0U, &out);
+    TEST_ASSERT_EQUAL_INT(SENSOR_OUT_OF_RANGE, status);
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 7.5f, out);
+}
+
+/* REQ: LLR-021 */
+void test_alt_hold_update_null_config_returns_out_of_range(void)
+{
+    AltHoldState state;
+    AltHoldConfig config = MakeConfig(0.5f, 0.0f, 0.0f, 1.0f,
+                                      -1.0f, 1.0f);
+    float out = 0.0f;
+    SensorStatus status;
+    AltHoldMode mode_before;
+    float integrator_before;
+    float prev_error_before;
+    float last_sensor_before;
+    uint32_t last_sensor_ms_before;
+    uint32_t last_received_ms_before;
+    uint32_t stuck_before;
+    uint32_t invalid_before;
+    uint32_t valid_before;
+    bool has_prev_before;
+    bool has_last_received_before;
+
+    AltHold_Init(&state);
+    /* Drive the controller to ACTIVE first, so the
+     * unchanged-state check below is meaningful. */
+    status = AltHold_Update(&state, &config, 100.0f, 90.0f, 0U, &out);
+    TEST_ASSERT_EQUAL_INT(SENSOR_OK, status);
+    TEST_ASSERT_EQUAL_INT(ALT_MODE_ACTIVE, state.mode);
+
+    mode_before = state.mode;
+    integrator_before = state.integrator_m_s;
+    prev_error_before = state.prev_error_m;
+    last_sensor_before = state.last_sensor_m;
+    last_sensor_ms_before = state.last_sensor_ms;
+    last_received_ms_before = state.last_received_ms;
+    stuck_before = state.stuck_count;
+    invalid_before = state.invalid_count;
+    valid_before = state.valid_count;
+    has_prev_before = state.has_prev_sensor;
+    has_last_received_before = state.has_last_received_ms;
+
+    /* A NULL config must not be dereferenced. The sentinel
+     * output value must survive the call untouched, and the
+     * valid controller state must remain unchanged. */
+    out = 7.5f;
+    status = AltHold_Update(&state, NULL, 100.0f, 91.0f, 20U, &out);
+    TEST_ASSERT_EQUAL_INT(SENSOR_OUT_OF_RANGE, status);
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 7.5f, out);
+    TEST_ASSERT_EQUAL_INT(mode_before, state.mode);
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, integrator_before,
+                             state.integrator_m_s);
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, prev_error_before,
+                             state.prev_error_m);
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, last_sensor_before,
+                             state.last_sensor_m);
+    TEST_ASSERT_EQUAL_UINT32(last_sensor_ms_before,
+                             state.last_sensor_ms);
+    TEST_ASSERT_EQUAL_UINT32(last_received_ms_before,
+                             state.last_received_ms);
+    TEST_ASSERT_EQUAL_UINT32(stuck_before, state.stuck_count);
+    TEST_ASSERT_EQUAL_UINT32(invalid_before, state.invalid_count);
+    TEST_ASSERT_EQUAL_UINT32(valid_before, state.valid_count);
+    TEST_ASSERT_EQUAL_INT(has_prev_before, state.has_prev_sensor);
+    TEST_ASSERT_EQUAL_INT(has_last_received_before,
+                          state.has_last_received_ms);
+}
+
+/* REQ: LLR-021 */
+void test_alt_hold_update_null_output_returns_out_of_range(void)
+{
+    AltHoldState state;
+    AltHoldConfig config = MakeConfig(0.5f, 0.0f, 0.0f, 1.0f,
+                                      -1.0f, 1.0f);
+    float out = 0.0f;
+    SensorStatus status;
+    AltHoldMode mode_before;
+    float integrator_before;
+    float prev_error_before;
+    float last_sensor_before;
+    uint32_t last_sensor_ms_before;
+    uint32_t last_received_ms_before;
+    uint32_t stuck_before;
+    uint32_t invalid_before;
+    uint32_t valid_before;
+    bool has_prev_before;
+    bool has_last_received_before;
+
+    AltHold_Init(&state);
+    /* Drive the controller to ACTIVE with a real sample, so
+     * every state field holds a non-default value. */
+    status = AltHold_Update(&state, &config, 100.0f, 90.0f, 0U, &out);
+    TEST_ASSERT_EQUAL_INT(SENSOR_OK, status);
+    TEST_ASSERT_EQUAL_INT(ALT_MODE_ACTIVE, state.mode);
+
+    mode_before = state.mode;
+    integrator_before = state.integrator_m_s;
+    prev_error_before = state.prev_error_m;
+    last_sensor_before = state.last_sensor_m;
+    last_sensor_ms_before = state.last_sensor_ms;
+    last_received_ms_before = state.last_received_ms;
+    stuck_before = state.stuck_count;
+    invalid_before = state.invalid_count;
+    valid_before = state.valid_count;
+    has_prev_before = state.has_prev_sensor;
+    has_last_received_before = state.has_last_received_ms;
+
+    /* A NULL output pointer must not be dereferenced, and the
+     * valid controller state must remain unchanged. */
+    status = AltHold_Update(&state, &config, 100.0f, 91.0f, 20U,
+                            NULL);
+    TEST_ASSERT_EQUAL_INT(SENSOR_OUT_OF_RANGE, status);
+    TEST_ASSERT_EQUAL_INT(mode_before, state.mode);
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, integrator_before,
+                             state.integrator_m_s);
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, prev_error_before,
+                             state.prev_error_m);
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, last_sensor_before,
+                             state.last_sensor_m);
+    TEST_ASSERT_EQUAL_UINT32(last_sensor_ms_before,
+                             state.last_sensor_ms);
+    TEST_ASSERT_EQUAL_UINT32(last_received_ms_before,
+                             state.last_received_ms);
+    TEST_ASSERT_EQUAL_UINT32(stuck_before, state.stuck_count);
+    TEST_ASSERT_EQUAL_UINT32(invalid_before, state.invalid_count);
+    TEST_ASSERT_EQUAL_UINT32(valid_before, state.valid_count);
+    TEST_ASSERT_EQUAL_INT(has_prev_before, state.has_prev_sensor);
+    TEST_ASSERT_EQUAL_INT(has_last_received_before,
+                          state.has_last_received_ms);
+}
+
 /* ---- run function (not a test) ---- */
 
 void test_altitude_hold_run_tests(void)
@@ -928,4 +1073,7 @@ void test_altitude_hold_run_tests(void)
     RUN_TEST(test_output_positive_clamping);
     RUN_TEST(test_output_negative_clamping);
     RUN_TEST(test_output_stays_within_configured_bounds);
+    RUN_TEST(test_alt_hold_update_null_state_returns_out_of_range);
+    RUN_TEST(test_alt_hold_update_null_config_returns_out_of_range);
+    RUN_TEST(test_alt_hold_update_null_output_returns_out_of_range);
 }

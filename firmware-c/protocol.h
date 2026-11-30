@@ -121,7 +121,10 @@ uint16_t Protocol_Crc16(const uint8_t *data, uint16_t len);
 
 /* Build a frame into out_buf. Returns the total frame length
  * in bytes (header + payload + CRC), or 0 if out_buf is NULL,
- * out_buf_len is too small, or payload_len > 64. The frame is
+ * out_buf_len is too small, payload_len > 64, or payload is
+ * NULL while payload_len is nonzero. A NULL payload is
+ * accepted when payload_len is zero. When validation fails
+ * and 0 is returned, out_buf is not modified. The frame is
  * exactly the layout documented above. */
 uint16_t Protocol_Build(uint8_t seq, uint8_t type,
                         const uint8_t *payload, uint8_t payload_len,

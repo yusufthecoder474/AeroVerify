@@ -495,6 +495,119 @@ void test_sequence_wraparound_255_to_0(void)
     TEST_ASSERT_EQUAL_UINT8(0U, frame.seq);
 }
 
+/* ---- LLR-022: Protocol_Build argument validation ---- */
+
+/* REQ: LLR-022 */
+void test_protocol_build_null_output_returns_zero(void)
+{
+    uint8_t payload[2] = {0xAAU, 0xBBU};
+    uint16_t len;
+
+    len = Protocol_Build(1U, PROTOCOL_TYPE_TELEMETRY,
+                         payload, 2U, NULL, 16U);
+    TEST_ASSERT_EQUAL_UINT16(0U, len);
+}
+
+/* REQ: LLR-022 */
+void test_protocol_build_insufficient_buffer_returns_zero(void)
+{
+    uint8_t arena[24];
+    uint8_t payload[3] = {0x10U, 0x20U, 0x30U};
+    uint8_t *out_buf = &arena[8];
+    uint16_t len;
+    int i;
+
+    /* Sentinel bytes fill the whole arena, so the 5-byte
+     * output window is surrounded by guards on both sides.
+     * The frame needs 9 bytes (3 payload + 6 overhead),
+     * so a 5-byte capacity must fail without writing
+     * anywhere, inside or outside the window. */
+    for (i = 0; i < 24; i++) {
+        arena[i] = 0xA5U;
+    }
+    len = Protocol_Build(1U, PROTOCOL_TYPE_TELEMETRY,
+                         payload, 3U, out_buf, 5U);
+    TEST_ASSERT_EQUAL_UINT16(0U, len);
+    for (i = 0; i < 24; i++) {
+        TEST_ASSERT_EQUAL_UINT8(0xA5U, arena[i]);
+    }
+}
+
+/* REQ: LLR-022 */
+void test_protocol_build_null_payload_returns_zero(void)
+{
+    uint8_t buf[16];
+    uint16_t len;
+    int i;
+
+    for (i = 0; i < 16; i++) {
+        buf[i] = 0x5AU;
+    }
+    len = Protocol_Build(1U, PROTOCOL_TYPE_TELEMETRY,
+                         NULL, 2U, buf, sizeof(buf));
+    TEST_ASSERT_EQUAL_UINT16(0U, len);
+    for (i = 0; i < 16; i++) {
+        TEST_ASSERT_EQUAL_UINT8(0x5AU, buf[i]);
+    }
+}
+
+/* ---- LLR-023: NULL parser arguments ---- */
+
+/* REQ: LLR-023 */
+void test_protocol_feed_null_parser_returns_bad_length(void)
+{
+    ProtocolFrame frame;
+    ProtocolResult result;
+
+    result = Protocol_Feed(NULL, 0xA5U, 0U, &frame);
+    TEST_ASSERT_EQUAL_INT(PROTOCOL_BAD_LENGTH, result);
+}
+
+/* REQ: LLR-023 */
+void test_protocol_check_timeout_null_parser_returns_incomplete(void)
+{
+    ProtocolResult result;
+
+    result = Protocol_CheckTimeout(NULL, 100U);
+    TEST_ASSERT_EQUAL_INT(PROTOCOL_INCOMPLETE, result);
+}
+
+/* ---- LLR-024: zero-length payload ---- */
+
+/* REQ: LLR-024 */
+void test_protocol_zero_payload_frame_is_accepted_and_delivered(void)
+{
+    ProtocolParser parser;
+    ProtocolFrame frame;
+    uint8_t buf[16];
+    uint8_t crc_data[3] = {0U, 7U, PROTOCOL_TYPE_TELEMETRY};
+    uint16_t crc;
+    uint16_t len;
+    ProtocolResult result;
+
+    /* A NULL payload is accepted when payload_len is zero.
+     * Total frame length is 6 bytes: SOF + LEN + SEQ +
+     * TYPE + CRC_HI + CRC_LO. */
+    len = Protocol_Build(7U, PROTOCOL_TYPE_TELEMETRY, NULL, 0U,
+                         buf, sizeof(buf));
+    TEST_ASSERT_EQUAL_UINT16(6U, len);
+    TEST_ASSERT_EQUAL_UINT8(0xA5U, buf[0]); /* SOF */
+    TEST_ASSERT_EQUAL_UINT8(0U, buf[1]);    /* LEN */
+    TEST_ASSERT_EQUAL_UINT8(7U, buf[2]);    /* SEQ */
+    TEST_ASSERT_EQUAL_UINT8(PROTOCOL_TYPE_TELEMETRY, buf[3]); /* TYPE */
+    /* CRC covers LEN | SEQ | TYPE only, high byte first. */
+    crc = Protocol_Crc16(crc_data, 3U);
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)(crc >> 8), buf[4]); /* CRC_HI */
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)(crc & 0xFFU), buf[5]); /* CRC_LO */
+
+    Protocol_Init(&parser);
+    result = FeedBytes(&parser, buf, len, 0U, &frame);
+    TEST_ASSERT_EQUAL_INT(PROTOCOL_FRAME_OK, result);
+    TEST_ASSERT_EQUAL_UINT8(7U, frame.seq);
+    TEST_ASSERT_EQUAL_UINT8(PROTOCOL_TYPE_TELEMETRY, frame.type);
+    TEST_ASSERT_EQUAL_UINT8(0U, frame.payload_len);
+}
+
 /* ---- run function (not a test) ---- */
 
 void test_protocol_run_tests(void)
@@ -519,4 +632,10 @@ void test_protocol_run_tests(void)
     RUN_TEST(test_sequence_missing_returns_seq_gap);
     RUN_TEST(test_sequence_gap_frame_is_still_delivered);
     RUN_TEST(test_sequence_wraparound_255_to_0);
+    RUN_TEST(test_protocol_build_null_output_returns_zero);
+    RUN_TEST(test_protocol_build_insufficient_buffer_returns_zero);
+    RUN_TEST(test_protocol_build_null_payload_returns_zero);
+    RUN_TEST(test_protocol_feed_null_parser_returns_bad_length);
+    RUN_TEST(test_protocol_check_timeout_null_parser_returns_incomplete);
+    RUN_TEST(test_protocol_zero_payload_frame_is_accepted_and_delivered);
 }
