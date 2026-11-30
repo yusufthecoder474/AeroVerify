@@ -10,7 +10,8 @@
 [![Traceability](https://img.shields.io/badge/traceability-0%20gaps-2ea44f)](#-requirements-and-traceability)
 [![Mutation](https://img.shields.io/badge/mutation-5%2F5%20killed-2ea44f)](#-mutation-testing)
 [![AeroVerify CI](https://github.com/yusufthecoder474/AeroVerify/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/yusufthecoder474/AeroVerify/actions/workflows/ci.yml)
-[![Scope](https://img.shields.io/badge/DO--178C-inspired-not%20certification%20evidence-orange)](#-scope-and-disclaimer)
+[![Scope](https://img.shields.io/badge/DO--178C-inspired%20not%20certification%20evidence-orange)](#scope-and-disclaimer)
+
 
 **Built with C99 · Python · CMake · Unity · GCC 14 · gcov**
 
