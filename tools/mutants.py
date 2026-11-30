@@ -66,6 +66,10 @@ INVALID:  the mutant does not compile, its original text
           applied. A compilation failure is NOT a kill.
           Invalid mutants are reported separately and
           are NOT counted in the mutation score.
+A CMake configuration failure is a tool/environment
+error (exit 2), never an INVALID mutant: configuration
+does not depend on the mutated source, so a failure
+there says nothing about the mutant.
 
 Mutation score = killed / (killed + survived) * 100.
 If every mutant is invalid, the score is N/A.
@@ -89,9 +93,13 @@ Exit codes:
     1  the unmodified baseline tests fail; mutants
        are not run.
     2  tool/environment error (missing compiler, CMake,
-       CTest, project files or Unity), baseline build
-       failure, or an invalid mutation specification
-       in this script.
+       CTest, project files or Unity), CMake
+       configuration failure, baseline build failure,
+       or an invalid mutation specification in this
+       script. Configuration and compilation are
+       separate steps: a configuration failure is
+       always a tool error, while a mutant compilation
+       failure is INVALID.
 
 Python standard library only. No third-party packages.
 """
@@ -528,28 +536,34 @@ def apply_mutant(temp_dir: Path, spec: MutantSpec) -> None:
     )
 
 
-def configure_and_build(temp_dir: Path, compiler_cmd: str,
-                        cmake_cmd: str) -> CommandResult:
-    """Configure and build the temporary project copy.
+def configure_project(temp_dir: Path, compiler_cmd: str,
+                      cmake_cmd: str) -> CommandResult:
+    """Configure the temporary project copy with CMake.
 
-    Returns the build step result; the caller decides
-    whether a failure is fatal (baseline) or INVALID
-    (mutant).
+    Configuration is a separate step from compilation:
+    it depends only on the CMake files and the toolchain,
+    never on the mutated source. A failure here is a
+    tool/environment error, never a mutant result.
     """
-    build_dir = temp_dir / "build"
-    configure = run_command(
+    return run_command(
         [
             cmake_cmd,
             "-S", str(temp_dir),
-            "-B", str(build_dir),
+            "-B", str(temp_dir / "build"),
             f"-DCMAKE_C_COMPILER={compiler_cmd}",
         ],
         cwd=temp_dir,
     )
-    if not configure.succeeded:
-        return configure
+
+
+def build_project(temp_dir: Path, cmake_cmd: str) -> CommandResult:
+    """Compile (and link) the configured temporary copy.
+
+    A failure here is a compilation failure: fatal for
+    the baseline, INVALID for a mutant.
+    """
     return run_command(
-        [cmake_cmd, "--build", str(build_dir)],
+        [cmake_cmd, "--build", str(temp_dir / "build")],
         cwd=temp_dir,
     )
 
@@ -593,7 +607,13 @@ def run_baseline(root: Path, compiler_cmd: str, cmake_cmd: str,
     with tempfile.TemporaryDirectory(prefix="aerovverify-baseline-") as tmp:
         temp_dir = Path(tmp)
         copy_project(root, temp_dir)
-        build = configure_and_build(temp_dir, compiler_cmd, cmake_cmd)
+        configure = configure_project(temp_dir, compiler_cmd, cmake_cmd)
+        if not configure.succeeded:
+            raise MutantError(
+                "Baseline CMake configuration failed:\n"
+                + configure.output_tail()
+            )
+        build = build_project(temp_dir, cmake_cmd)
         if not build.succeeded:
             raise MutantError(
                 "Baseline build failed:\n" + build.output_tail()
@@ -630,7 +650,17 @@ def run_mutant(root: Path, spec: MutantSpec, compiler_cmd: str,
             result.classification = "invalid"
             result.detail = str(exc)
             return result
-        build = configure_and_build(temp_dir, compiler_cmd, cmake_cmd)
+        configure = configure_project(temp_dir, compiler_cmd, cmake_cmd)
+        if not configure.succeeded:
+            # Configuration does not depend on the mutated
+            # source, so this is a tool/environment error,
+            # not an INVALID mutant. Raising aborts the
+            # whole run with exit code 2.
+            raise MutantError(
+                f"{spec.mutant_id}: CMake configuration failed "
+                "in the temporary copy:\n" + configure.output_tail()
+            )
+        build = build_project(temp_dir, cmake_cmd)
         if not build.succeeded:
             result.compile_result = "failed"
             result.classification = "invalid"
