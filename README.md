@@ -42,6 +42,10 @@ Requirements → Unity tests → Traceability → GCC coverage → MATLAB-to-C b
 
 The visuals below are saved in [`docs/screenshots/`](docs/screenshots/). The terminal evidence panels are rendered from the WSL command outputs supplied for this project; they are not raw desktop captures. The architecture and protocol visuals are explanatory diagrams based on the checked-in software interfaces.
 
+### MATLAB reference output
+
+![MATLAB reference model output](docs/screenshots/08-matlab-reference-output.png)
+
 ### System overview
 
 ![AeroVerify software and verification architecture](docs/screenshots/01-architecture-overview.png)
@@ -394,11 +398,11 @@ These papers provide context for requirements-based avionics testing and MC/DC m
 - **No real hardware:** no physical sensor, actuator, flight controller, wiring, electrical interface, hardware-in-the-loop test, or flight test is included.
 - **No transport driver:** the protocol handles byte buffers. It does not implement UART, SPI, radio, MAVLink, or ROS integration.
 - **No Simulink model:** the MATLAB-to-C comparison uses MATLAB-generated CSV reference vectors. The project does not contain a Simulink model.
-- **Limited mutation set:** the reported mutation score covers five hand-written mutants, not all possible faults or mutation operators.
+- **Mutation testing scope:** five hand-written mutants were tested. All five were detected by the test suite. This result applies only to the selected mutants and does not represent exhaustive mutation testing.
 - **Coverage interpretation:** statement coverage is a gcov executable-line measure; MC/DC is reported as GCC masking MC/DC as reported by gcov. No certification credit is claimed.
 - **Platform evidence:** the recorded build and verification runs were performed in Ubuntu 24.04 under WSL. A native Windows build has not been claimed here.
 - **No web dashboard:** PHP, MySQL, Bootstrap, jQuery, authentication, and deployment services are outside Tier 1 scope.
-- **License:** Unity's MIT license is included with the vendored framework. A separate top-level license for AeroVerify has not been specified in this project package.
+- **License:** AeroVerify is released under the MIT License. The vendored Unity framework also includes its MIT license.
 
 ## 👤 Project
 
